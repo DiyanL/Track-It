@@ -1,0 +1,10 @@
+{
+  "name": "trackit",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node tests/parser.test.js && node tests/integration.test.js && node tests/settings.test.js"
+  }
+}
+
