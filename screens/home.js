@@ -1,9 +1,11 @@
 // screens/home.js — Home screen: workout list, long-press context menu, delete confirm
 
-import { getWorkouts, deleteWorkout, getActiveSession } from '../lib/storage.js';
+import { getWorkouts, deleteWorkout, getActiveSession, clearActiveSession } from '../lib/storage.js';
 import { parseWorkout }               from '../lib/parser.js';
 import { formatHeaderDate, timeAgo }  from '../lib/utils.js';
+import { esc }                        from '../lib/highlight.js';
 import { openSettingsSheet }          from './settings.js';
+import { openEditPanel }              from './edit-panel.js';
 
 // ─── SVG icons ───────────────────────────────────────────────────────────────
 
@@ -23,7 +25,7 @@ const ICON_PLUS = `
   </svg>`;
 
 const ICON_PENCIL = `
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
        aria-hidden="true">
     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -41,14 +43,6 @@ const ICON_GRID = `
   </svg>`;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function esc(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function workoutTitle(body) {
   if (!body) return 'Untitled workout';
@@ -76,10 +70,11 @@ function cardHtml(w) {
         <p class="workout-title">${esc(title)}</p>
         <p class="workout-meta">${meta}</p>
       </div>
-      <button class="icon-btn workout-edit-btn"
+      <button class="workout-edit-btn"
               aria-label="Edit ${esc(title)}"
               data-id="${esc(w.id)}">
         ${ICON_PENCIL}
+        <span>Edit</span>
       </button>
     </li>`;
 }
@@ -212,6 +207,53 @@ export function renderHome($root, navigate) {
 
   const $content = $root.querySelector('#home-content');
 
+  function handleEditWorkout(id) {
+    openEditPanel($root, id, () => {
+      const currentActive = getActiveSession();
+      if (
+        currentActive &&
+        currentActive.workoutId === id &&
+        !currentActive.entries.some(entry => entry.sets.some(s => s.done))
+      ) {
+        clearActiveSession();
+      }
+      renderHome($root, navigate);
+    });
+  }
+
+  async function handleCardMenu(id) {
+    const w = getWorkouts().find(item => item.id === id);
+    if (!w) return;
+
+    const title = workoutTitle(w.body);
+    const key = await openSheet($root, [
+      { key: 'edit',   label: 'Edit' },
+      { key: 'delete', label: 'Delete', cls: 'sheet-item--danger' },
+      { key: 'cancel', label: 'Cancel', cls: 'sheet-item--cancel' },
+    ]);
+
+    if (key === 'edit') {
+      handleEditWorkout(id);
+      return;
+    }
+
+    if (key === 'delete') {
+      const confirmed = await openConfirm(
+        $root,
+        'Delete workout?',
+        `"${title}" will be permanently removed.`,
+      );
+      if (confirmed) {
+        deleteWorkout(id);
+        const currentActive = getActiveSession();
+        if (currentActive && currentActive.workoutId === id) {
+          clearActiveSession();
+        }
+        renderHome($root, navigate);
+      }
+    }
+  }
+
   // ── Settings sheet trigger ────────────────────────────────────────────────
   $root.querySelector('#tab-btn-settings').addEventListener('click', () => {
     openSettingsSheet($root, () => {
@@ -225,7 +267,7 @@ export function renderHome($root, navigate) {
     navigate('/edit/new');
   });
 
-  // ── Tap to start / tap pencil to edit (delegation) ───────────────────────
+  // ── Tap to start / tap Edit button (delegation) ──────────────────────────
 
   $content.addEventListener('click', e => {
     // Active workout resume banner
@@ -235,15 +277,15 @@ export function renderHome($root, navigate) {
       return;
     }
 
-    // Pencil icon button → editor
+    // Small Edit button → Edit Workout panel
     const editBtn = e.target.closest('.workout-edit-btn');
     if (editBtn) {
       e.stopPropagation();
-      navigate(`/edit/${editBtn.dataset.id}`);
+      handleEditWorkout(editBtn.dataset.id);
       return;
     }
 
-    // Card body tap → start workout (Phase 4)
+    // Card body tap → start workout
     const card = e.target.closest('.workout-card');
     if (card) {
       navigate(`/workout/${card.dataset.id}`);
@@ -258,43 +300,15 @@ export function renderHome($root, navigate) {
 
   $content.addEventListener('touchstart', e => {
     const card = e.target.closest('.workout-card');
-    // Ignore long-press on the pencil button itself
+    // Ignore long-press on the edit button itself
     if (!card || e.target.closest('.workout-edit-btn')) return;
 
     lpStartX = e.touches[0].clientX;
     lpStartY = e.touches[0].clientY;
 
-    lpTimer = setTimeout(async () => {
+    lpTimer = setTimeout(() => {
       lpTimer = null;
-
-      const id = card.dataset.id;
-      const w  = getWorkouts().find(w => w.id === id);
-      if (!w) return;
-
-      const title = workoutTitle(w.body);
-
-      const key = await openSheet($root, [
-        { key: 'edit',   label: 'Edit' },
-        { key: 'delete', label: 'Delete', cls: 'sheet-item--danger' },
-        { key: 'cancel', label: 'Cancel', cls: 'sheet-item--cancel' },
-      ]);
-
-      if (key === 'edit') {
-        navigate(`/edit/${id}`);
-        return;
-      }
-
-      if (key === 'delete') {
-        const confirmed = await openConfirm(
-          $root,
-          'Delete workout?',
-          `"${title}" will be permanently removed.`,
-        );
-        if (confirmed) {
-          deleteWorkout(id);
-          renderHome($root, navigate); // refresh list
-        }
-      }
+      handleCardMenu(card.dataset.id);
     }, 500);
   }, { passive: true });
 
@@ -314,34 +328,11 @@ export function renderHome($root, navigate) {
   $content.addEventListener('touchcancel', cancelLp, { passive: true });
 
   // Context menu for desktop mouse support
-  $content.addEventListener('contextmenu', async e => {
+  $content.addEventListener('contextmenu', e => {
     const card = e.target.closest('.workout-card');
     if (!card) return;
     e.preventDefault();
-    const id = card.dataset.id;
-    const w  = getWorkouts().find(w => w.id === id);
-    if (!w) return;
-
-    const title = workoutTitle(w.body);
-    const key = await openSheet($root, [
-      { key: 'edit',   label: 'Edit' },
-      { key: 'delete', label: 'Delete', cls: 'sheet-item--danger' },
-      { key: 'cancel', label: 'Cancel', cls: 'sheet-item--cancel' },
-    ]);
-
-    if (key === 'edit') {
-      navigate(`/edit/${id}`);
-    } else if (key === 'delete') {
-      const confirmed = await openConfirm(
-        $root,
-        'Delete workout?',
-        `"${title}" will be permanently removed.`,
-      );
-      if (confirmed) {
-        deleteWorkout(id);
-        renderHome($root, navigate);
-      }
-    }
+    handleCardMenu(card.dataset.id);
   });
 }
 

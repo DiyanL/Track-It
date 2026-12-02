@@ -281,11 +281,26 @@ body {
 }
 
 .workout-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 999px;
   color: var(--secondary);
-  margin-left: 8px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 11px;
+  min-height: 36px;
+  margin-left: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .workout-edit-btn:active {
+  background: rgba(255, 255, 255, 0.12);
   color: var(--primary);
 }
 
@@ -447,6 +462,20 @@ body {
   background: #d6382f;
 }
 
+.btn--primary {
+  background: var(--accent);
+  color: #000000;
+}
+
+.btn--primary:active {
+  opacity: 0.85;
+}
+
+.btn--primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* --- Editor Screen --- */
 .screen-editor {
   display: flex;
@@ -538,6 +567,10 @@ body {
   font-weight: 700;
   color: var(--primary);
   line-height: 28px;
+}
+
+.hl-title {
+  color: var(--primary);
 }
 
 .hl-dim {
@@ -1022,6 +1055,81 @@ body {
 
 .settings-status--error {
   color: #ff453a;
+}
+
+/* --- Edit Workout Panel --- */
+.edit-panel-sheet {
+  background: #141414;
+  border-top: 1px solid var(--border);
+  height: 78dvh;
+  max-height: 92dvh;
+  gap: 0;
+  padding-bottom: calc(var(--safe-bottom) + 12px);
+}
+
+.edit-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 10px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.edit-panel-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.edit-panel-close-btn {
+  color: var(--secondary);
+}
+
+.edit-panel-body {
+  position: relative;
+  flex: 1;
+  min-height: 140px;
+  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.edit-panel-backdrop,
+.edit-panel-textarea {
+  padding: 14px;
+  font-size: 16px;
+  line-height: 26px;
+}
+
+/* Keep identical glyph widths in Edit Panel so caret never drifts */
+.edit-panel-backdrop .hl-sets-reps,
+.edit-panel-backdrop .hl-weight {
+  font-weight: 400;
+  font-variant-numeric: normal;
+}
+
+.edit-panel-error {
+  font-size: 13px;
+  color: #ff453a;
+  min-height: 18px;
+  padding: 6px 4px 0;
+  flex-shrink: 0;
+}
+
+.edit-panel-footer {
+  display: flex;
+  gap: 10px;
+  padding-top: 8px;
+  flex-shrink: 0;
+}
+
+.edit-panel-footer .btn {
+  height: 48px;
+  border-radius: 10px;
+  font-size: 16px;
 }
 
 

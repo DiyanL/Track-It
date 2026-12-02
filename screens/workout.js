@@ -9,8 +9,9 @@ import {
   getLastExerciseEntry,
   getSettings
 } from '../lib/storage.js';
-import { parseWorkout } from '../lib/parser.js';
-import { generateId }   from '../lib/utils.js';
+import { parseWorkout }  from '../lib/parser.js';
+import { generateId }    from '../lib/utils.js';
+import { openEditPanel } from './edit-panel.js';
 
 // ─── SVG Icons ───────────────────────────────────────────────────────────────
 
@@ -132,16 +133,23 @@ function openConfirm($root, title, message) {
 
 // ─── Session Initialization ──────────────────────────────────────────────────
 
-function buildInitialSession(workout) {
+function buildEntriesForWorkout(workout, existingEntries = []) {
   const settings = getSettings();
   const parsedRows = parseWorkout(workout.body, settings.unit).filter(r => r.parsed);
 
-  const entries = parsedRows.map(row => {
+  return parsedRows.map(row => {
+    const existingEntry = existingEntries.find(e => e.exerciseKey === row.exerciseKey);
     const lastEntry = getLastExerciseEntry(row.exerciseKey);
     const plannedSets = row.sets || 1;
     const sets = [];
 
     for (let i = 0; i < plannedSets; i++) {
+      const existingSet = existingEntry?.sets?.[i];
+      if (existingSet) {
+        sets.push(existingSet);
+        continue;
+      }
+
       const prevSet = lastEntry?.sets?.[i];
 
       // Prefill: last session's value for the same exerciseKey and set index, else plan
@@ -169,13 +177,15 @@ function buildInitialSession(workout) {
       sets
     };
   });
+}
 
+function buildInitialSession(workout) {
   return {
     id: generateId(),
     workoutId: workout.id,
     startedAt: new Date().toISOString(),
     finishedAt: null,
-    entries
+    entries: buildEntriesForWorkout(workout)
   };
 }
 
@@ -388,12 +398,27 @@ export function renderWorkout($root, workoutId, navigate) {
     navigate('/');
   });
 
-  // More options ("..." -> Discard)
+  // More options ("..." -> Edit workout / Discard)
   $root.querySelector('#workout-btn-more').addEventListener('click', async () => {
     const action = await openSheet($root, [
+      { key: 'edit',    label: 'Edit workout' },
       { key: 'discard', label: 'Discard workout', cls: 'sheet-item--danger' },
       { key: 'cancel',  label: 'Cancel', cls: 'sheet-item--cancel' },
     ]);
+
+    if (action === 'edit') {
+      openEditPanel($root, workoutId, updatedWorkout => {
+        activeSession.entries = buildEntriesForWorkout(updatedWorkout, activeSession.entries);
+        saveActiveSession(activeSession);
+        const $headerTitle = $root.querySelector('.workout-header-title');
+        if ($headerTitle) $headerTitle.textContent = workoutTitle(updatedWorkout.body);
+        if (expandedIndex >= activeSession.entries.length) {
+          expandedIndex = Math.max(0, activeSession.entries.length - 1);
+        }
+        renderList();
+      });
+      return;
+    }
 
     if (action === 'discard') {
       const confirmed = await openConfirm(

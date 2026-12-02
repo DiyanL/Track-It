@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.js",
-    "test": "node tests/parser.test.js && node tests/integration.test.js && node tests/settings.test.js"
+    "test": "node tests/parser.test.js && node tests/integration.test.js && node tests/settings.test.js && node tests/edit-panel.test.js"
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { getWorkouts, saveWorkout } from '../lib/storage.js';
 import { generateId } from '../lib/utils.js';
+import { highlightWorkoutText } from '../lib/highlight.js';
 
 const ICON_BACK = `
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -9,58 +10,6 @@ const ICON_BACK = `
        aria-hidden="true">
     <polyline points="15 18 9 12 15 6"></polyline>
   </svg>`;
-
-function esc(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-/**
- * Highlight a line for the backdrop mirroring layer.
- * Preserves the exact character sequence of the input.
- */
-function highlightLine(line, index) {
-  if (index === 0) {
-    // First line is bold and large (title)
-    return `<span class="editor-line--first">${esc(line)}</span>`;
-  }
-
-  // Check if line matches an exercise pattern
-  const lineMatch = line.match(/^(.+?\s+[-–]\s+)(\d+\s*[x×]\s*\d+(?:-\d+)?)(.*)$/i);
-  if (!lineMatch) {
-    return `<span class="hl-dim">${esc(line)}</span>`;
-  }
-
-  const [, prefix, setsReps, rest] = lineMatch;
-  let html = `<span class="hl-dim">${esc(prefix)}</span><span class="hl-sets-reps">${esc(setsReps)}</span>`;
-
-  if (rest) {
-    const weightMatch = rest.match(/^(\s*)([\d.,]+(?:\s*(?:kg|lb))?)(.*)$/i);
-    if (weightMatch) {
-      const [, spaceBefore, weightToken, trailing] = weightMatch;
-      if (spaceBefore) html += `<span class="hl-dim">${esc(spaceBefore)}</span>`;
-      html += `<span class="hl-weight">${esc(weightToken)}</span>`;
-      if (trailing) html += `<span class="hl-dim">${esc(trailing)}</span>`;
-    } else {
-      html += `<span class="hl-dim">${esc(rest)}</span>`;
-    }
-  }
-
-  return html;
-}
-
-/**
- * Build HTML for backdrop layer given raw text.
- */
-function highlightText(text) {
-  const lines = text.split('\n');
-  const highlighted = lines.map((line, idx) => highlightLine(line, idx)).join('\n');
-  // Trailing newline needs a break/space so backdrop matches textarea height exactly
-  return text.endsWith('\n') ? highlighted + ' ' : highlighted;
-}
 
 /**
  * Render the full-screen Editor screen.
@@ -110,7 +59,7 @@ export function renderEditor($root, workoutId, navigate) {
   const $backBtn = $root.querySelector('#editor-btn-back');
 
   $textarea.value = workout.body;
-  $backdrop.innerHTML = highlightText(workout.body);
+  $backdrop.innerHTML = highlightWorkoutText(workout.body, { emphasizeFirstLine: true });
 
   let saveTimer = null;
 
@@ -128,6 +77,10 @@ export function renderEditor($root, workoutId, navigate) {
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;
+    }
+    if (!$textarea.isConnected) {
+      cleanupListeners();
+      return;
     }
     const body = $textarea.value;
     // Don't save blank new workout
@@ -149,14 +102,20 @@ export function renderEditor($root, workoutId, navigate) {
   }
 
   $textarea.addEventListener('input', () => {
-    $backdrop.innerHTML = highlightText($textarea.value);
+    $backdrop.innerHTML = highlightWorkoutText($textarea.value, { emphasizeFirstLine: true });
     syncScroll();
     scheduleAutosave();
   });
 
   $textarea.addEventListener('scroll', syncScroll);
 
+  function cleanupListeners() {
+    window.removeEventListener('beforeunload', saveImmediately);
+    window.removeEventListener('pagehide', saveImmediately);
+  }
+
   $backBtn.addEventListener('click', () => {
+    cleanupListeners();
     saveImmediately();
     navigate('/');
   });

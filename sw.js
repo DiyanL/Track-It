@@ -1,6 +1,6 @@
 // sw.js — cache-first app shell service worker
 
-const CACHE_NAME = 'trackit-shell-v4';
+const CACHE_NAME = 'trackit-shell-v5';
 
 // All files that make up the app shell.
 // Update CACHE_NAME whenever this list changes (forces SW update).
@@ -13,8 +13,10 @@ const APP_SHELL = [
   './lib/parser.js',
   './lib/storage.js',
   './lib/utils.js',
+  './lib/highlight.js',
   './screens/home.js',
   './screens/editor.js',
+  './screens/edit-panel.js',
   './screens/workout.js',
   './screens/settings.js',
   './icons/icon-192.png',
